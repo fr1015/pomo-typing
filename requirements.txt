@@ -1,5 +1,0 @@
-Flask
-SQLAlchemy
-mysqlclient
-plotly
-pywin32
