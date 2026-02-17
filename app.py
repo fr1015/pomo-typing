@@ -1,133 +1,149 @@
-"""Flask app for the pomo-typing home prototype (no DB, in-memory only)."""
+"""App entry and routes for the pomo-typing home prototype."""
 from __future__ import annotations
 
-from flask import Flask, redirect, render_template, request, url_for
+from typing import Iterable
 
-app = Flask(__name__)
+from flask import Flask, abort, redirect, render_template, request, url_for
+from flask_migrate import Migrate
 
-# ダミー投稿と自分の投稿をメモリに保持する
-FOLLOW_POSTS = [
-    {
-        "id": 1,
-        "author": "Alice",
-        "text": "朝のポモ集中。今日は25分×4セットでいきます。",
-        "image_url": None,
-        "tag": "tag1",
-        "is_own": False,
-    },
-    {
-        "id": 2,
-        "author": "Bob",
-        "text": "タイピング練習メモ。姿勢と呼吸を意識。",
-        "image_url": "/static/seed_images/desk.jpg",
-        "tag": "tag2",
-        "is_own": False,
-    },
-    {
-        "id": 3,
-        "author": "Carol",
-        "text": "集中BGMを流しながら作業中。",
-        "image_url": None,
-        "tag": "tag3",
-        "is_own": False,
-    },
-]
-
-# タグTL用のダミー投稿
-TAG_POSTS = [
-    {
-        "id": 101,
-        "author": "Duke",
-        "text": "タグTL1向けの短文サンプル。",
-        "image_url": "/static/seed_images/typing.jpg",
-        "tag": "tag1",
-        "is_own": False,
-    },
-    {
-        "id": 102,
-        "author": "Eve",
-        "text": "タグTL2向けの短文サンプル。",
-        "image_url": None,
-        "tag": "tag2",
-        "is_own": False,
-    },
-    {
-        "id": 103,
-        "author": "Frank",
-        "text": "タグTL3向けの短文サンプル。",
-        "image_url": None,
-        "tag": "tag3",
-        "is_own": False,
-    },
-]
-
-# 自分の投稿をメモリ上に保持する
-OWN_POSTS: list[dict] = []
-_next_own_id = 1000
+from models import Post, Tag, db
 
 
-def _get_next_own_id() -> int:
-    """自分の投稿IDを採番する。"""
-    global _next_own_id
-    _next_own_id += 1
-    return _next_own_id
+# アプリ初期化
+# アプリの生成と設定
+def create_app() -> Flask:
+    app = Flask(__name__)
+
+    # DB接続の設定（固定の接続文字列）
+    app.config["SQLALCHEMY_DATABASE_URI"] = (
+        "mysql+pymysql://pomo_user:pomo_pass@localhost/pomo_typing"
+    )
+    app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
+
+    # SQLAlchemyの初期化とマイグレーション紐づけ
+    db.init_app(app)
+    Migrate(app, db)
+
+    return app
+
+
+app = create_app()
+
+FIXED_TAGS = ["#Python", "#JavaScript", "#記事執筆"]
+
+
+# 投稿本文の文字数制限
+# 投稿本文を最大500字に制限
+def _clamp_body(text: str) -> str:
+    return text[:500]
+
+
+# タグ一覧の取得
+# 指定タグのレコード取得
+def _load_tags(tag_names: Iterable[str]) -> list[Tag]:
+    if not tag_names:
+        return []
+
+    names = list(tag_names)
+    existing = Tag.query.filter(Tag.name.in_(names)).all()
+    existing_names = {tag.name for tag in existing}
+
+    # DBに無い固定タグは作成して補完する
+    for name in names:
+        if name not in existing_names:
+            new_tag = Tag(name=name)
+            db.session.add(new_tag)
+            existing.append(new_tag)
+
+    db.session.commit()
+    return existing
 
 
 @app.get("/")
+# ホーム画面表示
+# ホーム画面の表示
 def home() -> str:
-    """ホーム画面を表示する。"""
-    current_tag = request.args.get("tag", "tag1")
+    # 選択タグが未指定、または固定外なら既定タグを使う
+    selected_tag = request.args.get("tag") or FIXED_TAGS[0]
+    if selected_tag not in FIXED_TAGS:
+        selected_tag = FIXED_TAGS[0]
 
-    # タグTLは選択されたタグだけ表示する。
-    tag_posts = [p for p in TAG_POSTS if p["tag"] == current_tag]
+    # フォローTLは全投稿を表示する
+    follow_posts = Post.query.order_by(Post.created_at.desc()).all()
+
+    # タグTLは選択タグの付いた投稿だけを表示する
+    tag_posts = (
+        Post.query.join(Post.tags)
+        .filter(Tag.name == selected_tag)
+        .order_by(Post.created_at.desc())
+        .all()
+    )
 
     return render_template(
         "home.html",
-        follow_posts=FOLLOW_POSTS,
+        follow_posts=follow_posts,
         tag_posts=tag_posts,
-        own_posts=OWN_POSTS,
-        current_tag=current_tag,
+        fixed_tags=FIXED_TAGS,
+        selected_tag=selected_tag,
     )
 
 
 @app.post("/post")
+# 投稿作成
+# 自分の投稿を作成
 def create_post():
-    """自分の投稿を追加する。"""
-    text = (request.form.get("text") or "").strip()
+    body = (request.form.get("body") or "").strip()
+    raw_tags = request.form.getlist("tags")
+    current_tag = request.form.get("current_tag") or FIXED_TAGS[0]
 
-    # 入力テキストを最大500字に制限する
-    if text:
-        clipped_text = text[:500]
-        OWN_POSTS.insert(
-            0,
-            {
-                "id": _get_next_own_id(),
-                "author": "自分",
-                "text": clipped_text,
-                "image_url": None,
-                "tag": None,
-                "is_own": True,
-            },
-        )
+    # 空投稿は作らずに戻す
+    if not body:
+        return redirect(url_for("home", tag=current_tag))
 
-    return redirect(url_for("home"))
+    # 固定タグのみ許可して保存する
+    allowed_tags = [t for t in raw_tags if t in FIXED_TAGS]
+    tags = _load_tags(allowed_tags)
+
+    # 画像は扱わず、テキストのみで投稿を作成する
+    post = Post(
+        author_name="自分",
+        body=_clamp_body(body),
+        image_path=None,
+        is_seed=False,
+        is_own=True,
+    )
+    post.tags = tags
+
+    # 1トランザクションで保存とタグ関連付けを確定する
+    db.session.add(post)
+    db.session.commit()
+
+    return redirect(url_for("home", tag=current_tag))
 
 
 @app.post("/delete")
+# 投稿削除
+# 自分の投稿を削除
 def delete_post():
-    """自分の投稿を削除する。"""
-    raw_id = request.form.get("post_id")
-    if raw_id and raw_id.isdigit():
-        post_id = int(raw_id)
+    post_id = request.form.get("post_id")
+    current_tag = request.form.get("current_tag") or FIXED_TAGS[0]
 
-        # 自分の投稿リストから対象を削除する
-        for i, post in enumerate(OWN_POSTS):
-            if post["id"] == post_id:
-                del OWN_POSTS[i]
-                break
+    if not post_id or not post_id.isdigit():
+        return redirect(url_for("home", tag=current_tag))
 
-    return redirect(url_for("home"))
+    post = Post.query.get(int(post_id))
+    if not post:
+        return redirect(url_for("home", tag=current_tag))
 
+    # seed投稿や自分以外の投稿は削除不可にする
+    if post.is_seed or not post.is_own:
+        abort(403)
+
+    # 削除はDB側で確定させる
+    db.session.delete(post)
+    db.session.commit()
+
+    return redirect(url_for("home", tag=current_tag))
 
 if __name__ == "__main__":
     app.run(debug=True)
