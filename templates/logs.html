@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>pomo-typing logs</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  </head>
+  <body class="bg-gray-100 text-gray-900">
+    <div class="min-h-screen">
+      <div class="mx-auto flex max-w-6xl gap-6 px-6 py-8">
+        <aside class="w-56 shrink-0">
+          <div class="sticky top-6 space-y-10">
+            <div class="flex items-center gap-3">
+              <div class="h-12 w-12 rounded bg-gray-300"></div>
+              <div class="text-lg font-bold">サービス名</div>
+            </div>
+            <nav class="space-y-6 text-base font-semibold">
+              <a class="flex items-center gap-3 text-gray-900" href="/">
+                <span class="h-8 w-8 rounded bg-gray-300"></span>
+                ホーム
+              </a>
+              <a class="flex items-center gap-3 text-[#f04b2e]" href="/logs">
+                <span class="h-8 w-8 rounded bg-[#f04b2e]"></span>
+                タイマーログ
+              </a>
+            </nav>
+          </div>
+        </aside>
+
+        <main class="flex-1 space-y-6">
+          <section class="rounded border border-gray-300 bg-white p-4">
+            <h1 class="text-xl font-bold text-[#f04b2e]">タイマー統計</h1>
+            <div class="mt-4 flex flex-wrap gap-2 text-sm font-semibold">
+              <a href="/logs?tag=all" class="rounded px-3 py-1 {{ 'bg-[#f04b2e] text-white' if active_filter == 'all' else 'bg-gray-100 text-gray-700' }}">全て</a>
+              <a href="/logs?tag=python" class="rounded px-3 py-1 {{ 'bg-[#f04b2e] text-white' if active_filter == 'python' else 'bg-gray-100 text-gray-700' }}">#Python</a>
+              <a href="/logs?tag=javascript" class="rounded px-3 py-1 {{ 'bg-[#f04b2e] text-white' if active_filter == 'javascript' else 'bg-gray-100 text-gray-700' }}">#JavaScript</a>
+              <a href="/logs?tag=writing" class="rounded px-3 py-1 {{ 'bg-[#f04b2e] text-white' if active_filter == 'writing' else 'bg-gray-100 text-gray-700' }}">#記事執筆</a>
+              <a href="/logs?tag=none" class="rounded px-3 py-1 {{ 'bg-[#f04b2e] text-white' if active_filter == 'none' else 'bg-gray-100 text-gray-700' }}">未設定</a>
+            </div>
+          </section>
+
+          <section class="grid gap-4 md:grid-cols-3">
+            <article class="rounded border border-gray-300 bg-white p-4">
+              <p class="text-sm font-semibold text-gray-500">総稼働時間</p>
+              <p class="mt-2 text-2xl font-bold text-[#f04b2e]">{{ total_duration_text }}</p>
+            </article>
+            <article class="rounded border border-gray-300 bg-white p-4">
+              <p class="text-sm font-semibold text-gray-500">総タイピング数</p>
+              <p class="mt-2 text-2xl font-bold text-[#f04b2e]">{{ total_key_count }}</p>
+            </article>
+            <article class="rounded border border-gray-300 bg-white p-4">
+              <p class="text-sm font-semibold text-gray-500">セッション回数</p>
+              <p class="mt-2 text-2xl font-bold text-[#f04b2e]">{{ session_count }}</p>
+            </article>
+          </section>
+
+          <section class="rounded border border-gray-300 bg-white p-4">
+            <h2 class="text-base font-bold text-gray-800">タグ別稼働時間（円グラフ）</h2>
+            <div class="mt-3">{{ pie_html|safe }}</div>
+          </section>
+
+          <section class="rounded border border-gray-300 bg-white p-4">
+            <h2 class="text-base font-bold text-gray-800">週次稼働時間（積み上げ）</h2>
+            <div class="mt-3">{{ weekly_html|safe }}</div>
+          </section>
+
+          <section class="rounded border border-gray-300 bg-white p-4">
+            <h2 class="text-base font-bold text-gray-800">月次稼働時間（積み上げ）</h2>
+            <div class="mt-3">{{ monthly_html|safe }}</div>
+          </section>
+
+          <section class="rounded border border-gray-300 bg-white p-4">
+            <h2 class="text-base font-bold text-gray-800">ログ一覧（新しい順）</h2>
+            {% if logs %}
+            <div class="mt-3 overflow-x-auto">
+              <table class="min-w-full text-sm">
+                <thead>
+                  <tr class="border-b border-gray-200 text-left text-gray-500">
+                    <th class="px-3 py-2">日時（JST）</th>
+                    <th class="px-3 py-2">稼働分</th>
+                    <th class="px-3 py-2">タイプ数</th>
+                    <th class="px-3 py-2">タグ</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for item in logs %}
+                  <tr class="border-b border-gray-100">
+                    <td class="px-3 py-2">{{ item.datetime_text }}</td>
+                    <td class="px-3 py-2">{{ item.duration_minutes }}</td>
+                    <td class="px-3 py-2">{{ item.key_count }}</td>
+                    <td class="px-3 py-2">{{ item.tag_text }}</td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+            {% else %}
+            <p class="mt-3 text-sm text-gray-500">ログがありません。</p>
+            {% endif %}
+          </section>
+        </main>
+
+        <aside class="w-72 shrink-0">
+          <div class="sticky top-6 space-y-6">
+            <div class="flex h-36 items-center justify-center rounded border border-gray-300 bg-white text-gray-500">
+              Githubの草のやつ<br />（コントリビューション）
+            </div>
+            <div class="flex h-36 items-center justify-center rounded border border-gray-300 bg-white text-gray-500">
+              メモ帳コーナー
+            </div>
+            <div class="mt-8 space-y-4">
+              <a
+                class="block rounded-lg bg-[#f04b2e] px-6 py-3 text-center font-semibold text-white"
+                href="/timer"
+                >タイマー起動</a
+              >
+              <a
+                class="block rounded-lg bg-gray-700 px-6 py-3 text-center font-semibold text-white"
+                href="/"
+                >ホームへ</a
+              >
+            </div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </body>
+</html>

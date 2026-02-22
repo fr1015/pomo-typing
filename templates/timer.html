@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>pomo-typing timer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+  </head>
+  <body id="timerPage" class="min-h-screen bg-orange-50 text-gray-900 transition-colors duration-700">
+    <a
+      href="/"
+      class="fixed right-6 top-6 z-50 flex h-10 w-10 items-center justify-center rounded-full bg-[#f04b2e] text-xl font-bold text-white shadow"
+    >
+      ×
+    </a>
+
+    <main class="mx-auto flex min-h-screen w-full max-w-5xl items-center justify-center px-6 py-10">
+      <section class="w-full rounded-xl border border-orange-200 bg-white/90 p-8 text-center shadow-sm">
+        <h1 class="text-xl font-bold text-[#f04b2e]">タイマー</h1>
+        <p id="timerText" class="mt-6 text-6xl font-bold tracking-wider text-gray-800">00:00</p>
+        <p class="mt-8 text-sm font-semibold text-gray-500">タイプ数</p>
+        <p id="keyCountText" class="mt-2 text-3xl font-bold text-gray-800">0</p>
+
+        <div class="mt-10 flex justify-center gap-4">
+          <button
+            id="startButton"
+            type="button"
+            class="rounded-lg bg-[#f04b2e] px-8 py-3 text-sm font-semibold text-white"
+          >
+            開始
+          </button>
+          <button
+            id="pauseButton"
+            type="button"
+            class="hidden rounded-lg border border-gray-300 bg-white px-8 py-3 text-sm font-semibold text-gray-700"
+          >
+            一時停止
+          </button>
+          <button
+            id="stopButton"
+            type="button"
+            class="hidden rounded-lg border border-gray-300 bg-white px-8 py-3 text-sm font-semibold text-gray-700"
+          >
+            停止
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <button
+      id="openSettingButton"
+      type="button"
+      class="fixed bottom-6 right-6 rounded-lg bg-[#f04b2e] px-5 py-3 text-sm font-semibold text-white shadow"
+    >
+      設定
+    </button>
+
+    <div id="settingPanel" class="fixed bottom-20 right-6 hidden w-72 rounded-lg border border-gray-200 bg-white p-4 shadow-lg">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-bold text-gray-800">タイマー設定</h2>
+        <button id="closeSettingButton" type="button" class="rounded border border-gray-300 px-2 py-1 text-xs text-gray-600">
+          閉じる
+        </button>
+      </div>
+      <div class="mt-3 space-y-2 text-xs text-gray-600">
+        <p class="font-semibold text-gray-800">タグ選択（開始前のみ変更可）</p>
+        <label class="flex items-center gap-2">
+          <input id="tagNone" name="timerTag" type="radio" value="" class="h-4 w-4 accent-[#f04b2e]" checked />
+          <span>未設定</span>
+        </label>
+        <label class="flex items-center gap-2">
+          <input id="tagPython" name="timerTag" type="radio" value="#Python" class="h-4 w-4 accent-[#f04b2e]" />
+          <span>#Python</span>
+        </label>
+        <label class="flex items-center gap-2">
+          <input id="tagJavaScript" name="timerTag" type="radio" value="#JavaScript" class="h-4 w-4 accent-[#f04b2e]" />
+          <span>#JavaScript</span>
+        </label>
+        <label class="flex items-center gap-2">
+          <input id="tagWriting" name="timerTag" type="radio" value="#記事執筆" class="h-4 w-4 accent-[#f04b2e]" />
+          <span>#記事執筆</span>
+        </label>
+      </div>
+    </div>
+
+    <script>
+      const ALLOWED_TAGS = ["#Python", "#JavaScript", "#記事執筆"];
+      const state = {
+        mode: "idle",
+        elapsedSec: 0,
+        keyCount: 0,
+        timerId: null,
+        visualStage: 1,
+        settingsOpen: false,
+        selectedTag: null,
+        isSaving: false,
+      };
+
+      // タイマー　いったんJSで実装
+      const timerPage = document.getElementById("timerPage");
+      const timerText = document.getElementById("timerText");
+      const keyCountText = document.getElementById("keyCountText");
+      const startButton = document.getElementById("startButton");
+      const pauseButton = document.getElementById("pauseButton");
+      const stopButton = document.getElementById("stopButton");
+      const openSettingButton = document.getElementById("openSettingButton");
+      const closeSettingButton = document.getElementById("closeSettingButton");
+      const settingPanel = document.getElementById("settingPanel");
+      const tagInputs = document.querySelectorAll('input[name="timerTag"]');
+
+      // 秒数をMM:SS形式に変換する
+      function formatTime(totalSec) {
+        const minutes = Math.floor(totalSec / 60);
+        const seconds = totalSec % 60;
+        return String(minutes).padStart(2, "0") + ":" + String(seconds).padStart(2, "0");
+      }
+
+      // 経過時間に応じて視覚的な段階を返す
+      function getStageByElapsed(elapsedSec) {
+        if (elapsedSec >= 120) return 3;
+        if (elapsedSec >= 60) return 2;
+        return 1;
+      }
+
+      // 背景色がだんだん変わる(仮機能)
+      function renderVisualStage() {
+        timerPage.classList.remove("bg-orange-50", "bg-orange-100", "bg-orange-200");
+        if (state.visualStage === 1) timerPage.classList.add("bg-orange-50");
+        if (state.visualStage === 2) timerPage.classList.add("bg-orange-100");
+        if (state.visualStage === 3) timerPage.classList.add("bg-orange-200");
+      }
+
+      // 開始ボタン、一時停止ボタン、停止ボタンの表示/非表示を切り替える
+      function renderButtons() {
+        const isIdle = state.mode === "idle";
+        const isRunning = state.mode === "running";
+        const canEditSetting = isIdle && !state.isSaving;
+
+        startButton.classList.toggle("hidden", isRunning);
+        pauseButton.classList.toggle("hidden", !isRunning);
+        stopButton.classList.toggle("hidden", isIdle);
+        tagInputs.forEach((input) => {
+          input.disabled = !canEditSetting;
+        });
+      }
+
+      // 画面を最新の状態に更新
+      function render() {
+        timerText.textContent = formatTime(state.elapsedSec);
+        keyCountText.textContent = String(state.keyCount);
+        renderButtons();
+        renderVisualStage();
+      }
+
+      // タイマーのカウントを開始する
+      function startTicking() {
+        if (state.timerId !== null) return;
+        state.timerId = window.setInterval(() => {
+          state.elapsedSec += 1;
+          if (state.elapsedSec % 60 === 0) {
+            state.visualStage = getStageByElapsed(state.elapsedSec);
+          }
+          render();
+        }, 1000);
+      }
+
+      // タイマーのカウントを停止する
+      function stopTicking() {
+        if (state.timerId === null) return;
+        window.clearInterval(state.timerId);
+        state.timerId = null;
+      }
+
+      // タイマーを開始する
+      function startTimer() {
+        if (state.mode === "running") return;
+        const checkedTag = document.querySelector('input[name="timerTag"]:checked');
+        const selectedValue = checkedTag ? checkedTag.value : "";
+        state.selectedTag = selectedValue === "" ? null : selectedValue;
+        state.mode = "running";
+        startTicking();
+        render();
+      }
+
+      // タイマーを一時停止する
+      function pauseTimer() {
+        if (state.mode !== "running") return;
+        state.mode = "paused";
+        stopTicking();
+        render();
+      }
+
+      // タイマーセッションを保存する
+      async function saveTimerSession() {
+        if (state.elapsedSec <= 0 || state.isSaving) return;
+        state.isSaving = true;
+        render();
+
+        const payload = {
+          selected_tag: state.selectedTag,
+          duration_seconds: state.elapsedSec,
+          key_count: state.keyCount,
+        };
+
+        try {
+          await fetch("/api/timer_sessions", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+        } catch (error) {
+          console.error("timer session save failed", error);
+        } finally {
+          state.isSaving = false;
+        }
+      }
+
+      // タイマーを停止する
+      async function stopTimer() {
+        await saveTimerSession();
+        state.mode = "idle";
+        stopTicking();
+        state.elapsedSec = 0;
+        state.keyCount = 0;
+        state.visualStage = 1;
+        state.selectedTag = null;
+        document.getElementById("tagNone").checked = true;
+        render();
+      }
+
+      // 設定パネルの表示/非表示を切り替える
+      function toggleSettingPanel(show) {
+        state.settingsOpen = show;
+        settingPanel.classList.toggle("hidden", !show);
+      }
+
+      window.addEventListener("keydown", (event) => {
+        if (state.mode !== "running") return;
+        if (event.isComposing) return;
+        state.keyCount += 1;
+        render();
+      });
+
+      startButton.addEventListener("click", startTimer);
+      pauseButton.addEventListener("click", pauseTimer);
+      stopButton.addEventListener("click", stopTimer);
+      openSettingButton.addEventListener("click", () => toggleSettingPanel(!state.settingsOpen));
+      closeSettingButton.addEventListener("click", () => toggleSettingPanel(false));
+      tagInputs.forEach((input) => {
+        input.addEventListener("change", () => {
+          const value = input.value;
+          if (state.mode !== "idle") return;
+          if (value === "") {
+            state.selectedTag = null;
+            return;
+          }
+          if (ALLOWED_TAGS.includes(value)) {
+            state.selectedTag = value;
+          }
+        });
+      });
+
+      render();
+    </script>
+  </body>
+</html>
