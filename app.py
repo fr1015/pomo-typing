@@ -210,10 +210,15 @@ def logs() -> str:
             ]
         )
         pie_fig.update_layout(
+            autosize=True,
             margin={"l": 20, "r": 20, "t": 20, "b": 20},
             legend={"orientation": "h"},
         )
-        pie_html = pie_fig.to_html(full_html=False, include_plotlyjs=False)
+        pie_html = pie_fig.to_html(
+            full_html=False,
+            include_plotlyjs=False,
+            config={"responsive": True, "displayModeBar": False},
+        )
 
     week_keys, week_series, month_keys, month_series = _build_period_series(sessions)
 
@@ -231,11 +236,16 @@ def logs() -> str:
                 )
             )
         weekly_fig.update_layout(
+            autosize=True,
             barmode="stack",
             margin={"l": 30, "r": 20, "t": 20, "b": 20},
             yaxis_title="分",
         )
-        weekly_html = weekly_fig.to_html(full_html=False, include_plotlyjs=False)
+        weekly_html = weekly_fig.to_html(
+            full_html=False,
+            include_plotlyjs=False,
+            config={"responsive": True, "displayModeBar": False},
+        )
 
     if not month_keys:
         monthly_html = '<div class="rounded border border-gray-200 p-8 text-center text-sm text-gray-500">データなし</div>'
@@ -251,11 +261,16 @@ def logs() -> str:
                 )
             )
         monthly_fig.update_layout(
+            autosize=True,
             barmode="stack",
             margin={"l": 30, "r": 20, "t": 20, "b": 20},
             yaxis_title="分",
         )
-        monthly_html = monthly_fig.to_html(full_html=False, include_plotlyjs=False)
+        monthly_html = monthly_fig.to_html(
+            full_html=False,
+            include_plotlyjs=False,
+            config={"responsive": True, "displayModeBar": False},
+        )
 
     display_logs = []
     for session in sessions:
