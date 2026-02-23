@@ -1,7 +1,7 @@
 """App entry and routes for the pomo-typing home prototype."""
 from __future__ import annotations
 
-from datetime import timedelta, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Iterable
 from sqlalchemy.orm import joinedload
 
@@ -48,6 +48,7 @@ TAG_COLORS = {
     "未設定": "#cbd5e1",
 }
 JST = timezone(timedelta(hours=9), name="Asia/Tokyo")
+GRASS_LEVEL_COLORS = ["#ebedf0", "#c6e48b", "#7bc96f", "#239a3b", "#196127"]
 
 
 # 投稿本文の文字数制限
@@ -150,6 +151,67 @@ def _build_period_series(sessions: list[TimerSession]):
     return week_keys, week_series, month_keys, month_series
 
 
+# 直近90日の草データ作成
+def _build_grass_data() -> dict:
+    end_date = datetime.now(JST).date()
+    start_date = end_date - timedelta(days=89)
+
+    daily_minutes = {}
+    sessions = TimerSession.query.all()
+    for session in sessions:
+        session_date = _to_jst(session.created_at).date()
+        if start_date <= session_date <= end_date:
+            minutes = round(session.duration_seconds / 60)
+            daily_minutes[session_date] = daily_minutes.get(session_date, 0) + minutes
+
+    def to_level(minutes: int) -> int:
+        if minutes <= 0:
+            return 0
+        if minutes <= 30:
+            return 1
+        if minutes <= 60:
+            return 2
+        if minutes <= 120:
+            return 3
+        return 4
+
+    grid_start = start_date - timedelta(days=start_date.weekday())
+    grid_end = end_date + timedelta(days=(6 - end_date.weekday()))
+
+    cells = []
+    cursor = grid_start
+    while cursor <= grid_end:
+        in_range = start_date <= cursor <= end_date
+        minutes = daily_minutes.get(cursor, 0) if in_range else 0
+        level = to_level(minutes)
+        cells.append(
+            {
+                "date": cursor.strftime("%Y-%m-%d"),
+                "minutes": minutes,
+                "level": level,
+                "color": GRASS_LEVEL_COLORS[level],
+                "in_range": in_range,
+            }
+        )
+        cursor += timedelta(days=1)
+
+    weeks = [cells[i : i + 7] for i in range(0, len(cells), 7)]
+    legend = [
+        {"label": "0分", "color": GRASS_LEVEL_COLORS[0]},
+        {"label": "1-30分", "color": GRASS_LEVEL_COLORS[1]},
+        {"label": "31-60分", "color": GRASS_LEVEL_COLORS[2]},
+        {"label": "61-120分", "color": GRASS_LEVEL_COLORS[3]},
+        {"label": "121分以上", "color": GRASS_LEVEL_COLORS[4]},
+    ]
+
+    return {
+        "weeks": weeks,
+        "start_date": start_date.strftime("%Y-%m-%d"),
+        "end_date": end_date.strftime("%Y-%m-%d"),
+        "legend": legend,
+    }
+
+
 @app.get("/")
 # ホーム画面表示
 # ホーム画面の表示
@@ -160,12 +222,17 @@ def home() -> str:
         .order_by(Post.created_at.desc())
         .all()
     )
+    grass_data = _build_grass_data()
 
     return render_template(
         "home.html",
         follow_posts=follow_posts,
         fixed_tags=FIXED_TAGS,
         current_user_id=CURRENT_USER_ID,
+        grass_weeks=grass_data["weeks"],
+        grass_legend=grass_data["legend"],
+        grass_start_date=grass_data["start_date"],
+        grass_end_date=grass_data["end_date"],
     )
 
 
@@ -283,6 +350,7 @@ def logs() -> str:
                 "tag_text": _normalize_tag_name(session.selected_tag),
             }
         )
+    grass_data = _build_grass_data()
 
     return render_template(
         "logs.html",
@@ -294,6 +362,10 @@ def logs() -> str:
         weekly_html=weekly_html,
         monthly_html=monthly_html,
         logs=display_logs,
+        grass_weeks=grass_data["weeks"],
+        grass_legend=grass_data["legend"],
+        grass_start_date=grass_data["start_date"],
+        grass_end_date=grass_data["end_date"],
     )
 
 
