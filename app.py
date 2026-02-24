@@ -1,8 +1,4 @@
-"""App entry and routes for the pomo-typing home prototype."""
-from __future__ import annotations
-
 from datetime import datetime, timedelta, timezone
-from typing import Iterable
 from sqlalchemy.orm import joinedload
 
 from flask import Flask, abort, jsonify, redirect, render_template, request, url_for
@@ -11,9 +7,7 @@ from flask_migrate import Migrate
 from models import Post, Tag, TimerSession, db
 
 
-# アプリ初期化
-# アプリの生成と設定
-def create_app() -> Flask:
+def create_app():
     app = Flask(__name__)
 
     # DB接続の設定（固定の接続文字列）
@@ -51,28 +45,19 @@ JST = timezone(timedelta(hours=9), name="Asia/Tokyo")
 GRASS_LEVEL_COLORS = ["#ebedf0", "#c6e48b", "#7bc96f", "#239a3b", "#196127"]
 
 
-# 投稿本文の文字数制限
 # 投稿本文を最大500字に制限
-def _clamp_body(text: str) -> str:
+def _clamp_body(text):
     return text[:500]
 
 
 # タグ一覧の取得
-# 指定タグのレコード取得
-def _load_tags(tag_names: Iterable[str]) -> list[Tag]:
+def _load_tags(tag_names):
     if not tag_names:
         return []
 
     names = list(tag_names)
     existing = Tag.query.filter(Tag.name.in_(names)).all()
     existing_names = {tag.name for tag in existing}
-
-    # DBに無い固定タグは作成して補完する
-    for name in names:
-        if name not in existing_names:
-            new_tag = Tag(name=name)
-            db.session.add(new_tag)
-            existing.append(new_tag)
 
     db.session.commit()
     return existing
@@ -85,15 +70,15 @@ def _to_jst(dt):
     return dt.astimezone(JST)
 
 
-# 秒数を時間と分に整形
-def _format_total_duration(seconds: int) -> str:
+# 秒数を時間と分になおす
+def _format_total_duration(seconds):
     hours = seconds // 3600
     minutes = (seconds % 3600) // 60
     return f"{hours}時間 {minutes}分"
 
 
 # タグフィルタ適用
-def _apply_timer_tag_filter(query, tag_filter: str):
+def _apply_timer_tag_filter(query, tag_filter):
     mapped = LOG_FILTERS.get(tag_filter, None)
     if mapped is None:
         return query
@@ -103,12 +88,12 @@ def _apply_timer_tag_filter(query, tag_filter: str):
 
 
 # タグ表示名変換
-def _normalize_tag_name(selected_tag: str | None) -> str:
+def _normalize_tag_name(selected_tag):
     return selected_tag if selected_tag is not None else "未設定"
 
 
 # タグ別秒数集計
-def _build_tag_seconds(sessions: list[TimerSession]) -> dict[str, int]:
+def _build_tag_seconds(sessions):
     bucket = {key: 0 for key in TAG_ORDER}
     for session in sessions:
         bucket[_normalize_tag_name(session.selected_tag)] += session.duration_seconds
@@ -116,7 +101,7 @@ def _build_tag_seconds(sessions: list[TimerSession]) -> dict[str, int]:
 
 
 # 週次・月次の積み上げ集計
-def _build_period_series(sessions: list[TimerSession]):
+def _build_period_series(sessions):
     week_bucket = {}
     month_bucket = {}
 
@@ -151,8 +136,8 @@ def _build_period_series(sessions: list[TimerSession]):
     return week_keys, week_series, month_keys, month_series
 
 
-# 直近90日の草データ作成
-def _build_grass_data() -> dict:
+# 直近90日の草データ作成ｗ
+def _build_grass_data():
     end_date = datetime.now(JST).date()
     start_date = end_date - timedelta(days=89)
 
@@ -164,7 +149,7 @@ def _build_grass_data() -> dict:
             minutes = round(session.duration_seconds / 60)
             daily_minutes[session_date] = daily_minutes.get(session_date, 0) + minutes
 
-    def to_level(minutes: int) -> int:
+    def to_level(minutes):
         if minutes <= 0:
             return 0
         if minutes <= 30:
@@ -213,10 +198,9 @@ def _build_grass_data() -> dict:
 
 
 @app.get("/")
-# ホーム画面表示
 # ホーム画面の表示
-def home() -> str:
-    # フォローTLは全投稿を表示する
+def home():
+    # フォローTLは全投稿を表示
     follow_posts = (
         Post.query.options(joinedload(Post.user))
         .order_by(Post.created_at.desc())
@@ -237,32 +221,37 @@ def home() -> str:
 
 
 @app.get("/timer")
-# タイマー画面表示
-def timer() -> str:
+# タイマー画面
+def timer():
     return render_template("timer.html")
 
 
 @app.get("/logs")
-# ログ統計画面表示
-def logs() -> str:
+# ログ画面
+def logs():
     from plotly import graph_objects as go
 
+    # フィルタを決定
     requested_filter = (request.args.get("tag") or "all").lower()
     active_filter = requested_filter if requested_filter in LOG_FILTERS else "all"
 
+    # フィルタに基づいてセッションを取得する
     base_query = TimerSession.query
     filtered_query = _apply_timer_tag_filter(base_query, active_filter)
     sessions = filtered_query.order_by(TimerSession.created_at.desc()).all()
 
+    # 合計時間・打鍵数・セッション数を計算する
     total_seconds = sum(s.duration_seconds for s in sessions)
     total_key_count = sum(s.key_count for s in sessions)
     session_count = len(sessions)
     total_duration_text = _format_total_duration(total_seconds)
 
+    # 円グラフ用のタグ集計
     tag_seconds = _build_tag_seconds(sessions)
     pie_labels = TAG_ORDER
     pie_values = [tag_seconds[key] for key in pie_labels]
 
+    # データがない場合はグラフの代わりにメッセージを表示する
     if sum(pie_values) == 0:
         pie_html = '<div class="rounded border border-gray-200 p-8 text-center text-sm text-gray-500">データなし</div>'
     else:
@@ -287,6 +276,7 @@ def logs() -> str:
             config={"responsive": True, "displayModeBar": False},
         )
 
+    # 積み上げ棒グラフ用の期間集計
     week_keys, week_series, month_keys, month_series = _build_period_series(sessions)
 
     if not week_keys:
@@ -314,6 +304,7 @@ def logs() -> str:
             config={"responsive": True, "displayModeBar": False},
         )
 
+    # データがない場合はグラフの代わりにメッセージを表示する
     if not month_keys:
         monthly_html = '<div class="rounded border border-gray-200 p-8 text-center text-sm text-gray-500">データなし</div>'
     else:
@@ -339,17 +330,22 @@ def logs() -> str:
             config={"responsive": True, "displayModeBar": False},
         )
 
+    # テーブル表示用にログを整形する
     display_logs = []
     for session in sessions:
         jst_dt = _to_jst(session.created_at)
+        hours = session.duration_seconds // 3600
+        minutes = (session.duration_seconds % 3600) // 60
+        seconds = session.duration_seconds % 60
         display_logs.append(
             {
                 "datetime_text": jst_dt.strftime("%Y/%m/%d %H:%M"),
-                "duration_minutes": round(session.duration_seconds / 60, 2),
+                "duration_hms": f"{hours:02}:{minutes:02}:{seconds:02}",
                 "key_count": session.key_count,
                 "tag_text": _normalize_tag_name(session.selected_tag),
             }
         )
+    # 右サイド表示用の草データを作成する
     grass_data = _build_grass_data()
 
     return render_template(
@@ -372,12 +368,15 @@ def logs() -> str:
 @app.post("/api/timer_sessions")
 # タイマー稼働ログ保存
 def create_timer_session():
+    # リクエストからJSONペイロードを取得する
+    # JSONペイロードとは：クライアントがサーバーに送るJSONデータのこと。
     payload = request.get_json(silent=True) or {}
 
     selected_tag = payload.get("selected_tag")
     duration_seconds = payload.get("duration_seconds")
     key_count = payload.get("key_count")
 
+    # 空文字はタグなしとみなす
     if selected_tag == "":
         selected_tag = None
     if selected_tag is not None and selected_tag not in FIXED_TAGS:
@@ -388,6 +387,7 @@ def create_timer_session():
     if not isinstance(key_count, int) or key_count < 0:
         return jsonify({"ok": False, "error": "invalid key_count"}), 400
 
+    # 1件分のセッションログを保存する
     session = TimerSession(
         selected_tag=selected_tag,
         duration_seconds=duration_seconds,
@@ -401,8 +401,8 @@ def create_timer_session():
 
 @app.post("/post")
 # 投稿作成
-# 自分の投稿を作成
 def create_post():
+    # フォーム入力を取得する
     body = (request.form.get("body") or "").strip()
     raw_tags = request.form.getlist("tags")
 
@@ -414,7 +414,7 @@ def create_post():
     allowed_tags = [t for t in raw_tags if t in FIXED_TAGS]
     tags = _load_tags(allowed_tags)
 
-    # 画像は扱わず、テキストのみで投稿を作成する
+    #ポストを作成してタグを関連付ける
     post = Post(
         user_id=CURRENT_USER_ID,
         body=_clamp_body(body),
@@ -431,8 +431,8 @@ def create_post():
 
 @app.post("/delete")
 # 投稿削除
-# 自分の投稿を削除
 def delete_post():
+    # 削除対象のIDを取得する
     post_id = request.form.get("post_id")
 
     if not post_id or not post_id.isdigit():
@@ -442,11 +442,11 @@ def delete_post():
     if not post:
         return redirect(url_for("home"))
 
-    # 自分の投稿以外は削除不可にする
+    # 自分の投稿以外は削除不可
     if post.user_id != CURRENT_USER_ID:
         abort(403)
 
-    # 削除はDB側で確定させる
+    # 削除をDB側で確定させる
     db.session.delete(post)
     db.session.commit()
 

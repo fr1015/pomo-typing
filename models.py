@@ -1,13 +1,9 @@
-"""Database models for the home timeline."""
-from __future__ import annotations
-
 from datetime import datetime
-
 from flask_sqlalchemy import SQLAlchemy
 
 db = SQLAlchemy()
 
-# 投稿とタグの多対多を表す中間テーブル
+# 投稿とタグの多対多を表現する中間テーブル
 post_tags = db.Table(
     "post_tags",
     db.Column("post_id", db.Integer, db.ForeignKey("posts.id"), primary_key=True),
@@ -28,7 +24,6 @@ class User(db.Model):
 
 
 # 投稿モデル
-# 投稿のデータモデル
 class Post(db.Model):
 
     __tablename__ = "posts"
@@ -50,7 +45,6 @@ class Post(db.Model):
 
 
 # タグモデル
-# タグのデータモデル
 class Tag(db.Model):
 
     __tablename__ = "tags"
@@ -61,7 +55,7 @@ class Tag(db.Model):
     posts = db.relationship("Post", secondary=post_tags, back_populates="tags")
 
 
-# タイマー稼働ログのデータモデル
+# タイマー稼働ログモデル
 class TimerSession(db.Model):
 
     __tablename__ = "timer_sessions"

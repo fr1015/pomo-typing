@@ -3,102 +3,139 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>pomo-typing timer</title>
+    <title>タイマー | pomo:typing</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
   </head>
-  <body id="timerPage" class="min-h-screen bg-orange-50 text-gray-900 transition-colors duration-700">
-    <a
-      href="/"
-      class="fixed right-6 top-6 z-50 flex h-10 w-10 items-center justify-center rounded-full bg-[#f04b2e] text-xl font-bold text-white shadow"
-    >
-      ×
-    </a>
+  <body id="timerPage" class="min-h-screen bg-gray-300 text-gray-900 transition-colors duration-700">
 
-    <main class="mx-auto flex min-h-screen w-full max-w-5xl items-center justify-center px-6 py-10">
-      <section class="w-full rounded-xl border border-orange-200 bg-white/90 p-8 text-center shadow-sm">
-        <h1 class="text-xl font-bold text-[#f04b2e]">タイマー</h1>
-        <p id="timerText" class="mt-6 text-6xl font-bold tracking-wider text-gray-800">00:00</p>
-        <p class="mt-8 text-sm font-semibold text-gray-500">タイプ数</p>
-        <p id="keyCountText" class="mt-2 text-3xl font-bold text-gray-800">0</p>
+    <div id="blendwrap">
+      <div id="timerBlendRoot" class="isolate relative min-h-screen">
+      <a
+        href="/"
+        aria-label="ホームへ戻る"
+        class="fixed right-6 top-6 z-30 flex h-10 w-10 items-center justify-center rounded-full bg-red-600 text-xl font-bold text-white shadow"
+      >
+        ×
+      </a>
+      <!-- タイマー表示のメイン領域 -->
+      <main class="mx-auto flex min-h-screen w-full max-w-5xl items-center justify-center px-6 py-10">
+        <section class="w-full rounded-xl border border-gray-300 bg-gray-100 p-8 pb-8 text-center shadow-sm">
+          <p id="timerText" class="mt-10 text-6xl font-bold tracking-wider text-gray-800 sm:text-7xl lg:text-[8rem]">00:00</p>
+          <p id="selectedTagText" class="mt-5 text-sm font-semibold text-gray-500">選択タグ: 未設定</p>
+          <p class="mt-8 text-sm font-semibold text-gray-500">タイプ数</p>
+          <p id="keyCountText" class="mt-2 text-3xl font-bold text-gray-800">0</p>
 
-        <div class="mt-10 flex justify-center gap-4">
-          <button
-            id="startButton"
-            type="button"
-            class="rounded-lg bg-[#f04b2e] px-8 py-3 text-sm font-semibold text-white"
-          >
-            開始
-          </button>
-          <button
-            id="pauseButton"
-            type="button"
-            class="hidden rounded-lg border border-gray-300 bg-white px-8 py-3 text-sm font-semibold text-gray-700"
-          >
-            一時停止
-          </button>
-          <button
-            id="stopButton"
-            type="button"
-            class="hidden rounded-lg border border-gray-300 bg-white px-8 py-3 text-sm font-semibold text-gray-700"
-          >
-            停止
+          <!-- タイピング推移の棒グラフ表示領域 -->
+          <div class="mt-8">
+            <div id="typingGraph" class="relative z-0 flex h-28 items-end gap-1 overflow-hidden"></div>
+          </div>
+          <!-- タイマー操作ボタンと設定ボタン -->
+          <div class="mt-8 grid grid-cols-[1fr_auto_1fr] items-end gap-4">
+            <div class="col-start-2 flex items-end justify-center gap-4">
+              <button
+                id="startButton"
+                type="button"
+                class="inline-flex h-12 w-40 items-center justify-center rounded-lg bg-red-600 text-sm font-semibold text-white"
+              >
+                開始
+              </button>
+              <button
+                id="pauseButton"
+                type="button"
+                class="hidden inline-flex h-12 w-40 items-center justify-center rounded-lg border border-gray-300 bg-white text-sm font-semibold text-gray-700"
+              >
+                一時停止
+              </button>
+              <button
+                id="stopButton"
+                type="button"
+                class="hidden inline-flex h-12 w-40 items-center justify-center rounded-lg border border-gray-300 bg-white text-sm font-semibold text-gray-700"
+              >
+                停止
+              </button>
+            </div>
+            <button
+              id="openSettingButton"
+              type="button"
+              class="col-start-3 justify-self-end inline-flex h-12 w-40 items-center justify-center gap-2 rounded-lg bg-red-600 text-sm font-semibold text-white shadow"
+            >
+              <i class="fa-solid fa-gear"></i>
+              設定
+            </button>
+          </div>
+        </section>
+      </main>
+
+      <!-- タグと集計窓秒数の設定パネル -->
+      <div id="settingPanel" class="fixed bottom-20 right-6 hidden w-72 rounded-lg border border-gray-200 bg-white p-4 shadow-lg">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold text-gray-800">タイマー設定</h2>
+          <button id="closeSettingButton" type="button" class="rounded border border-gray-300 px-2 py-1 text-xs text-gray-600">
+            閉じる
           </button>
         </div>
-      </section>
-    </main>
-
-    <button
-      id="openSettingButton"
-      type="button"
-      class="fixed bottom-6 right-6 rounded-lg bg-[#f04b2e] px-5 py-3 text-sm font-semibold text-white shadow"
-    >
-      設定
-    </button>
-
-    <div id="settingPanel" class="fixed bottom-20 right-6 hidden w-72 rounded-lg border border-gray-200 bg-white p-4 shadow-lg">
-      <div class="flex items-center justify-between">
-        <h2 class="text-sm font-bold text-gray-800">タイマー設定</h2>
-        <button id="closeSettingButton" type="button" class="rounded border border-gray-300 px-2 py-1 text-xs text-gray-600">
-          閉じる
-        </button>
+        <div class="mt-3 space-y-2 text-xs text-gray-600">
+          <p class="font-semibold text-gray-800">タグ選択（開始前のみ変更可）</p>
+          <label class="flex items-center gap-2">
+            <input id="tagNone" name="timerTag" type="radio" value="" class="h-4 w-4 accent-red-600" checked />
+            <span>未設定</span>
+          </label>
+          <label class="flex items-center gap-2">
+            <input id="tagPython" name="timerTag" type="radio" value="#Python" class="h-4 w-4 accent-red-600" />
+            <span>#Python</span>
+          </label>
+          <label class="flex items-center gap-2">
+            <input id="tagJavaScript" name="timerTag" type="radio" value="#JavaScript" class="h-4 w-4 accent-red-600" />
+            <span>#JavaScript</span>
+          </label>
+          <label class="flex items-center gap-2">
+            <input id="tagWriting" name="timerTag" type="radio" value="#記事執筆" class="h-4 w-4 accent-red-600" />
+            <span>#記事執筆</span>
+          </label>
+          <div class="mt-3 border-t border-gray-200 pt-3">
+            <label for="bucketSeconds" class="mb-1 block text-xs font-semibold text-gray-700">何秒ごとに集計するか</label>
+            <select id="bucketSeconds" class="w-full rounded border border-gray-300 bg-white px-2 py-1 text-xs text-gray-700">
+              <option value="30" selected>30秒</option>
+              <option value="60">60秒</option>
+            </select>
+          </div>
+        </div>
       </div>
-      <div class="mt-3 space-y-2 text-xs text-gray-600">
-        <p class="font-semibold text-gray-800">タグ選択（開始前のみ変更可）</p>
-        <label class="flex items-center gap-2">
-          <input id="tagNone" name="timerTag" type="radio" value="" class="h-4 w-4 accent-[#f04b2e]" checked />
-          <span>未設定</span>
-        </label>
-        <label class="flex items-center gap-2">
-          <input id="tagPython" name="timerTag" type="radio" value="#Python" class="h-4 w-4 accent-[#f04b2e]" />
-          <span>#Python</span>
-        </label>
-        <label class="flex items-center gap-2">
-          <input id="tagJavaScript" name="timerTag" type="radio" value="#JavaScript" class="h-4 w-4 accent-[#f04b2e]" />
-          <span>#JavaScript</span>
-        </label>
-        <label class="flex items-center gap-2">
-          <input id="tagWriting" name="timerTag" type="radio" value="#記事執筆" class="h-4 w-4 accent-[#f04b2e]" />
-          <span>#記事執筆</span>
-        </label>
+      </div>
+
+      <!-- 全画面に色を重ねるゾーン -->
+      <div id="typingOverlay" class="pointer-events-none fixed inset-0 z-20">
+        <div id="typingOverlayLayer1" class="absolute inset-0 transition-colors duration-1000 ease-in-out"></div>
+        <div id="typingOverlayLayer2" class="absolute inset-0 transition-colors duration-1000 ease-in-out"></div>
+        <div id="typingOverlayLayer3" class="absolute inset-0 transition-colors duration-1000 ease-in-out"></div>
       </div>
     </div>
-
     <script>
+      // タグ候補と基準タイプ速度
       const ALLOWED_TAGS = ["#Python", "#JavaScript", "#記事執筆"];
+      const BASE_TYPES_PER_SEC = 3;
+
+      // タイマーとグラフ描画に使う状態
       const state = {
         mode: "idle",
         elapsedSec: 0,
         keyCount: 0,
         timerId: null,
-        visualStage: 1,
         settingsOpen: false,
         selectedTag: null,
         isSaving: false,
+        bucketSeconds: 30,
+        currentBucketCount: 0,
+        currentBucketElapsedSec: 0,
+        bars: [],
+        maxBars: 20,
+        overlayState: 3,
       };
 
-      // タイマー　いったんJSで実装
-      const timerPage = document.getElementById("timerPage");
+      // 画面要素の参照を取得
       const timerText = document.getElementById("timerText");
+      const selectedTagText = document.getElementById("selectedTagText");
       const keyCountText = document.getElementById("keyCountText");
       const startButton = document.getElementById("startButton");
       const pauseButton = document.getElementById("pauseButton");
@@ -106,31 +143,147 @@
       const openSettingButton = document.getElementById("openSettingButton");
       const closeSettingButton = document.getElementById("closeSettingButton");
       const settingPanel = document.getElementById("settingPanel");
+      const typingOverlay = document.getElementById("typingOverlay");
+      const typingOverlayLayer1 = document.getElementById("typingOverlayLayer1");
+      const typingOverlayLayer2 = document.getElementById("typingOverlayLayer2");
+      const typingOverlayLayer3 = document.getElementById("typingOverlayLayer3");
+      const typingGraph = document.getElementById("typingGraph");
+      const bucketSecondsSelect = document.getElementById("bucketSeconds");
       const tagInputs = document.querySelectorAll('input[name="timerTag"]');
 
-      // 秒数をMM:SS形式に変換する
+      // 秒数をMM:SS形式に変換
       function formatTime(totalSec) {
         const minutes = Math.floor(totalSec / 60);
         const seconds = totalSec % 60;
         return String(minutes).padStart(2, "0") + ":" + String(seconds).padStart(2, "0");
       }
 
-      // 経過時間に応じて視覚的な段階を返す
-      function getStageByElapsed(elapsedSec) {
-        if (elapsedSec >= 120) return 3;
-        if (elapsedSec >= 60) return 2;
-        return 1;
+      // 今の集計区間のタイプ速度を計算
+      function getCurrentRate() {
+        const sec = Math.max(1, state.currentBucketElapsedSec);
+        return state.currentBucketCount / sec;
       }
 
-      // 背景色がだんだん変わる(仮機能)
-      function renderVisualStage() {
-        timerPage.classList.remove("bg-orange-50", "bg-orange-100", "bg-orange-200");
-        if (state.visualStage === 1) timerPage.classList.add("bg-orange-50");
-        if (state.visualStage === 2) timerPage.classList.add("bg-orange-100");
-        if (state.visualStage === 3) timerPage.classList.add("bg-orange-200");
+      // 今のタイプ速度を基準値で割った比率を計算
+      function getCurrentRatio() {
+        return getCurrentRate() / BASE_TYPES_PER_SEC;
       }
 
-      // 開始ボタン、一時停止ボタン、停止ボタンの表示/非表示を切り替える
+      // 今の集計区間が終わった時の比率から色レベルを決定
+      function getOverlayDirection(ratio) {
+        if (ratio > 1.15) return -1;
+        if (ratio < 0.85) return 1;
+        return 0;
+      }
+
+      // 色レベルに応じて色とブレンドモードを適用
+      function applyOverlayLevel(level) {
+        const layers = [typingOverlayLayer1, typingOverlayLayer2, typingOverlayLayer3];
+
+        if (level === 3) {
+          // 何も重ねない
+          layers.forEach((layer) => {
+            layer.style.backgroundColor = "transparent";
+          });
+          return;
+        }
+
+        const isWarm = level < 3; // 0～2: 水色（スクリーン）
+        const isCool = level > 3; // 4～6: 暗いオレンジ（乗算）
+
+        const blendMode = isWarm ? "color-dodge" : "multiply";
+        typingOverlay.style.mixBlendMode = blendMode;
+        const depth = isWarm ? (3 - level) : (level - 3); // 1～3
+
+        const colorSteps = isWarm
+          ? [
+              "rgba(80, 180, 255, 0.25)",
+              "rgba(80, 180, 255, 0.20)",
+              "rgba(80, 180, 255, 0.15)",
+            ]
+          : [
+              "rgba(200, 120, 40, 0.20)",
+              "rgba(200, 120, 40, 0.15)",
+              "rgba(200, 120, 40, 0.10)",
+            ];
+
+        // レイヤーに色とブレンドモードを適用
+        layers.forEach((layer, index) => {
+          if (index < depth) {
+            layer.style.mixBlendMode = blendMode;
+            layer.style.backgroundColor = colorSteps[index];
+          } else {
+            layer.style.mixBlendMode = "normal";
+            layer.style.backgroundColor = "transparent";
+          }
+        });
+      }
+
+      // タイプ速度に応じて全画面に重ねる色を更新
+      function renderOverlayByTypingRate() {
+        if (state.mode !== "running") {
+          applyOverlayLevel(3);
+          return;
+        }
+        applyOverlayLevel(state.overlayState);
+      }
+
+      // 棒グラフを再描画
+      function renderTypingGraph() {
+        // グラフ表示をリセット
+        typingGraph.innerHTML = "";
+        const data = [...state.bars];
+        // 現在の集計区間もグラフに表示する
+        if (state.mode !== "idle") {
+          const ratio = getCurrentRatio();
+          const liveColor = ratio > 1.15 ? "#3b82f6" : ratio < 0.85 ? "#dc2626" : "#99a1af";
+          data.push({ count: state.currentBucketCount, color: liveColor });
+        }
+        const visibleBars = data.slice(-state.maxBars);
+        const maxValue = Math.max(...visibleBars.map((barData) => barData.count), 1);
+
+        // 最大値を基準にして各棒の高さと色を決定して描画
+        for (let i = 0; i < state.maxBars; i += 1) {
+          const value = i < visibleBars.length ? visibleBars[i].count : 0;
+          const color = i < visibleBars.length ? visibleBars[i].color : "#99a1af";
+          const heightPercent = value > 0 ? Math.max(6, (value / maxValue) * 100) : 6;
+          const slot = document.createElement("div");
+          slot.className = "flex h-full flex-1 items-end";
+
+          const bar = document.createElement("div");
+          bar.className = "w-full rounded-sm";
+          bar.style.height = `${Math.min(100, heightPercent)}%`;
+          bar.style.backgroundColor = value <= 0 ? "#99a1af" : color;
+          slot.appendChild(bar);
+          typingGraph.appendChild(slot);
+        }
+      }
+
+      // 集計区間の状態を初期化
+      function resetTypingBuckets() {
+        state.currentBucketCount = 0;
+        state.currentBucketElapsedSec = 0;
+        state.bars = [];
+        state.overlayState = 3;
+      }
+
+      // 集計区間の時間に達したら確定処理を実行
+      function finalizeBucketIfNeeded() {
+        if (state.currentBucketElapsedSec < state.bucketSeconds) return;
+        const finalizedRatio = (state.currentBucketCount / Math.max(1, state.currentBucketElapsedSec)) / BASE_TYPES_PER_SEC;
+        const direction = getOverlayDirection(finalizedRatio);
+        state.overlayState = Math.min(6, Math.max(0, state.overlayState + direction));
+
+        const fixedBarColor = finalizedRatio > 1.15 ? "#3b82f6" : finalizedRatio < 0.85 ? "#dc2626" : "#99a1af";
+        state.bars.push({ count: state.currentBucketCount, color: fixedBarColor });
+        if (state.bars.length > state.maxBars) {
+          state.bars = state.bars.slice(state.bars.length - state.maxBars);
+        }
+        state.currentBucketCount = 0;
+        state.currentBucketElapsedSec = 0;
+      }
+
+      // ボタン表示と設定入力の有効/無効を更新
       function renderButtons() {
         const isIdle = state.mode === "idle";
         const isRunning = state.mode === "running";
@@ -142,36 +295,38 @@
         tagInputs.forEach((input) => {
           input.disabled = !canEditSetting;
         });
+        bucketSecondsSelect.disabled = !canEditSetting;
       }
 
-      // 画面を最新の状態に更新
+      // 画面表示をまとめて更新
       function render() {
         timerText.textContent = formatTime(state.elapsedSec);
+        selectedTagText.textContent = "選択タグ: " + (state.selectedTag || "未設定");
         keyCountText.textContent = String(state.keyCount);
         renderButtons();
-        renderVisualStage();
+        renderOverlayByTypingRate();
+        renderTypingGraph();
       }
 
-      // タイマーのカウントを開始する
+      // タイマーを開始して1秒ごとの更新する
       function startTicking() {
         if (state.timerId !== null) return;
         state.timerId = window.setInterval(() => {
           state.elapsedSec += 1;
-          if (state.elapsedSec % 60 === 0) {
-            state.visualStage = getStageByElapsed(state.elapsedSec);
-          }
+          state.currentBucketElapsedSec += 1;
+          finalizeBucketIfNeeded();
           render();
         }, 1000);
       }
 
-      // タイマーのカウントを停止する
+      // タイマーを停止する
       function stopTicking() {
         if (state.timerId === null) return;
         window.clearInterval(state.timerId);
         state.timerId = null;
       }
 
-      // タイマーを開始する
+      // タイマーを開始
       function startTimer() {
         if (state.mode === "running") return;
         const checkedTag = document.querySelector('input[name="timerTag"]:checked');
@@ -182,15 +337,16 @@
         render();
       }
 
-      // タイマーを一時停止する
+      // タイマー一時停止処理
       function pauseTimer() {
         if (state.mode !== "running") return;
         state.mode = "paused";
         stopTicking();
+        state.overlayState = 3;
         render();
       }
 
-      // タイマーセッションを保存する
+      // タイマー稼働データをAPIへ保存
       async function saveTimerSession() {
         if (state.elapsedSec <= 0 || state.isSaving) return;
         state.isSaving = true;
@@ -215,15 +371,15 @@
         }
       }
 
-      // タイマーを停止する
+      // タイマーの保存、停止、画面の初期化
       async function stopTimer() {
         await saveTimerSession();
         state.mode = "idle";
         stopTicking();
         state.elapsedSec = 0;
         state.keyCount = 0;
-        state.visualStage = 1;
         state.selectedTag = null;
+        resetTypingBuckets();
         document.getElementById("tagNone").checked = true;
         render();
       }
@@ -234,33 +390,54 @@
         settingPanel.classList.toggle("hidden", !show);
       }
 
+      // タイマー稼働中のキー入力をカウント
       window.addEventListener("keydown", (event) => {
         if (state.mode !== "running") return;
         if (event.isComposing) return;
         state.keyCount += 1;
+        state.currentBucketCount += 1;
         render();
       });
 
+      // 操作ボタンのイベント登録
       startButton.addEventListener("click", startTimer);
       pauseButton.addEventListener("click", pauseTimer);
       stopButton.addEventListener("click", stopTimer);
       openSettingButton.addEventListener("click", () => toggleSettingPanel(!state.settingsOpen));
       closeSettingButton.addEventListener("click", () => toggleSettingPanel(false));
+
+      // タグ選択変更イベント登録
       tagInputs.forEach((input) => {
         input.addEventListener("change", () => {
-          const value = input.value;
           if (state.mode !== "idle") return;
+          const value = input.value;
           if (value === "") {
             state.selectedTag = null;
+            render();
             return;
           }
           if (ALLOWED_TAGS.includes(value)) {
             state.selectedTag = value;
+            render();
           }
         });
       });
 
+      // 集計窓秒数の変更イベント登録
+      bucketSecondsSelect.addEventListener("change", () => {
+        if (state.mode !== "idle") return;
+        const parsed = Number.parseInt(bucketSecondsSelect.value, 10);
+        state.bucketSeconds = parsed === 60 ? 60 : 30;
+        resetTypingBuckets();
+        render();
+      });
+
+      // 初期表示
+      const initialCheckedTag = document.querySelector('input[name="timerTag"]:checked');
+      state.selectedTag = initialCheckedTag && initialCheckedTag.value ? initialCheckedTag.value : null;
+      state.bucketSeconds = Number.parseInt(bucketSecondsSelect.value, 10) || 30;
       render();
+
     </script>
   </body>
 </html>
